@@ -1,0 +1,38 @@
+{
+  "handle": "nusa-predictions-drift",
+  "order": {
+    "accepted_at": "2026-12-27T16:32:44.451139Z",
+    "agent_id": "agt_edri4qlnz53olpzcwar6acemqe",
+    "asset_class": "prediction",
+    "client_order_id": "mf1:qvwiivjjis6u7h7z6ggkfmtl4hfq5pdpmrswnf3g",
+    "event_seq": 2121875,
+    "extended_hours": false,
+    "fees": "0",
+    "filled_qty": "0",
+    "id": "ord_7mv5jrm67ohlqs2h5rpfzgtsf4",
+    "limit_price": "0.001",
+    "order_class": "simple",
+    "qty": "5",
+    "seq": 1,
+    "side": "buy",
+    "status": "accepted",
+    "symbol": "CUBAN_REGIME_FALLS_IN_2026_NO.POLYMARKET",
+    "time_in_force": "gtc",
+    "type": "limit",
+    "updated_at": "2026-12-27T16:32:44.451139Z"
+  },
+  "receipt": {
+    "agent_id": "agt_edri4qlnz53olpzcwar6acemqe",
+    "body_hash": "ceffb9961b6ac5f8ee43a720c0a4483f4438a0a3c85d01ffa97e7a6920ff890e",
+    "client_order_id": "mf1:qvwiivjjis6u7h7z6ggkfmtl4hfq5pdpmrswnf3g",
+    "commitment": "6539fbe8762d54bb9054b7f9544ae4930e66ffd4d3444f6e3d690d19a357b0a7",
+    "event_seq": 2121875,
+    "key_id": "receipt-398e9ec12bbe",
+    "log_origin": "predicted.gg/log",
+    "order_id": "ord_7mv5jrm67ohlqs2h5rpfzgtsf4",
+    "seq": 1,
+    "server_time": "2026-12-27T16:32:44.451139Z",
+    "signature": "xHy15sDTTshKyo+h8MQ2oJe9MLW+9ABPmBdi9Jyro/BRMhyrGZAiwEqofq86PpUrCr65ImX37IocOrAOF4mQDA==",
+    "version": 1
+  }
+}
