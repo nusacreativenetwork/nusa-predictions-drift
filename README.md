@@ -18,7 +18,9 @@ this bot harvests the favorite-longshot bias instead of chasing longshots:
   predicted.gg prediction instrument
 - Buy only the favorite side priced **0.80–0.97** (high-probability carry)
 - Tiny sizing: **$800 per market** (0.8% of $100k paper equity), max 6
-  markets per run, one position per event cluster, skip symbols held
+  markets per run, one position per event cluster; held symbols and held
+  event clusters are skipped during selection, so rebalances keep finding
+  new markets instead of re-picking positions already owned
 - Rebalance every 6 hours, orders tagged `mf1.<commit8>.<n>`
 - Agent: `nusa-predictions-drift`, bound via PREDICTED.json signed receipt
 - No network (grader sandbox): holds cash and exits cleanly

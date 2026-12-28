@@ -17,6 +17,13 @@ from decimal import Decimal, ROUND_DOWN
 
 GAMMA = ("https://gamma-api.polymarket.com/markets?limit=100&active=true"
          "&closed=false&order=volume24hr&ascending=false")
+# Generic words shared by unrelated markets; ignoring them stops the
+# cluster check from blocking e.g. every "Will ... 2027 ... election?".
+STOP_WORDS = {"will", "december", "january", "february", "march", "april",
+              "june", "july", "august", "september", "october", "november",
+              "before", "after", "through", "meeting", "election",
+              "presidential", "nomination", "democratic", "republican",
+              "leader", "wins", "happen", "reported", "effective"}
 MIN_PRICE, MAX_PRICE = 0.80, 0.97   # favorite band: carry, not lottery
 NOTIONAL = 800                      # per market, 0.8% of paper equity
 MAX_ORDERS = 6
@@ -33,6 +40,23 @@ def fetch(url, key=None):
 
 def norm(text):
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+
+
+def distinctive(text):
+    """Content words of a question, for same-event cluster detection."""
+    return {w for w in norm(text).split()
+            if len(w) > 3 and w.isalpha() and w not in STOP_WORDS}
+
+
+def gamma_markets():
+    """Top liquid Polymarket markets; Gamma caps each page at 100."""
+    markets = []
+    for offset in (0, 100, 200):
+        page = fetch(GAMMA + f"&offset={offset}")
+        markets.extend(page)
+        if len(page) < 100:
+            break
+    return markets
 
 
 def instruments(key):
@@ -54,13 +78,35 @@ def instruments(key):
     return out
 
 
-def plan(key=None):
-    """Favorite-harvest plan; empty (hold cash) when data is unreachable."""
+def held_symbols(key):
+    if not key:
+        return set()
     try:
-        markets = fetch(GAMMA)
+        data = fetch("https://predicted.gg/v1/positions", key)
+        items = data.get("items", data.get("positions", []))
+        return {p["symbol"] for p in items if float(p.get("qty") or 0) > 0}
+    except Exception:
+        return set()
+
+
+def plan(key=None, held=None):
+    """Favorite-harvest plan; empty (hold cash) when data is unreachable.
+
+    Held symbols are skipped *during* selection, not after: otherwise the
+    top candidates are all already-held positions and a rebalance places
+    zero new orders (fills stuck below the bounty minimum).
+    """
+    try:
+        markets = gamma_markets()
         book = instruments(key) if key else {}
     except Exception:
         return []
+    if held is None:
+        held = held_symbols(key)
+    # Word sets of held questions, so new picks also avoid doubling an
+    # event cluster we already own (not just the exact held symbol).
+    held_words = [distinctive(q) for q, sides in book.items()
+                  if held & set(sides.values())]
     steps = []
     for m in markets:
         try:
@@ -75,12 +121,15 @@ def plan(key=None):
         price, side_name = prices[fav], str(outcomes[fav]).upper()
         if not (MIN_PRICE <= price <= MAX_PRICE) or side_name not in ("YES", "NO"):
             continue
-        symbol = book.get(norm(m["question"]), {}).get(side_name)
-        if not symbol:
-            continue
-        words = {w for w in norm(m["question"]).split() if len(w) > 3}
-        if any(len(words & {w for w in norm(s["question"]).split()
-                            if len(w) > 3}) >= 2 for s in steps):
+        sides = book.get(norm(m["question"]), {})
+        symbol = sides.get(side_name)
+        if not symbol or held & set(sides.values()):
+            continue  # unmapped, or either side of this market already held
+        words = distinctive(m["question"])
+        if any(len(words & hw) >= 2 for hw in held_words):
+            continue  # same event cluster as a held position
+        if any(len(words & distinctive(s["question"])) >= 2
+               for s in steps):
             continue  # same event cluster: one position, stay diversified
         qty = (Decimal(NOTIONAL) / Decimal(str(price))).quantize(
             Decimal("0.01"), rounding=ROUND_DOWN)
@@ -93,15 +142,6 @@ def plan(key=None):
         if len(steps) >= MAX_ORDERS:
             break
     return steps
-
-
-def held_symbols(key):
-    try:
-        data = fetch("https://predicted.gg/v1/positions", key)
-        items = data.get("items", data.get("positions", []))
-        return {p["symbol"] for p in items if float(p.get("qty") or 0) > 0}
-    except Exception:
-        return set()
 
 
 def place(order, key):
@@ -117,13 +157,13 @@ def main():
     if os.path.exists("PREDICTED.json"):
         shutil.copy("PREDICTED.json", "/output/PREDICTED.json")
     key = os.environ.get("PREDICTED_API_KEY")
-    steps = plan(key)
+    held = held_symbols(key)
+    steps = plan(key, held)
     print(json.dumps(steps, indent=2))
     if "--live" not in sys.argv:
         print("dry-run: no orders placed")
         return
     commit8 = os.environ["COMMIT8"]
-    held = held_symbols(key)
     run_id = int(time.time())  # unique per run: client_order_id never repeats
     for n, s in enumerate(steps, 1):
         if s["symbol"] in held:
